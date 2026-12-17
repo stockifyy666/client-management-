@@ -65,12 +65,12 @@ export async function POST(req: NextRequest) {
     for (const [tier, codes] of Object.entries(byTier) as [GroupTier, string[]][]) {
       for (let i = 0; i < codes.length; i += CHUNK) {
         const chunk = codes.slice(i, i + CHUNK);
-        const { count } = await admin
+        const { data } = await admin
           .from("clients")
           .update({ current_group: tier })
           .in("code", chunk)
-          .select("id", { count: "exact", head: true });
-        updated += count ?? 0;
+          .select("id");
+        updated += data?.length ?? 0;
       }
     }
 
