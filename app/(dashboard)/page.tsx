@@ -215,10 +215,10 @@ export default function DashboardPage() {
                   />
                   <Tooltip
                     contentStyle={tooltipStyle}
-                    formatter={(value: number) => [value.toLocaleString(), "Clients"]}
-                    labelFormatter={(label: string) => {
-                      const full = tierData.find((d) => d.short === label)?.tier ?? label;
-                      return full;
+                    formatter={(value) => [(value as number).toLocaleString(), "Clients"]}
+                    labelFormatter={(label) => {
+                      const str = String(label ?? "");
+                      return tierData.find((d) => d.short === str)?.tier ?? str;
                     }}
                     cursor={{ fill: "rgba(255,255,255,0.04)" }}
                   />
@@ -252,7 +252,7 @@ export default function DashboardPage() {
                   </Pie>
                   <Tooltip
                     contentStyle={tooltipStyle}
-                    formatter={(value: number) => [value.toLocaleString(), ""]}
+                    formatter={(value) => [(value as number).toLocaleString(), ""]}
                   />
                 </PieChart>
               </ResponsiveContainer>
