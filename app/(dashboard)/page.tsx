@@ -9,11 +9,27 @@ import {
   TrendingDown,
   RefreshCw,
 } from "lucide-react";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell,
+} from "recharts";
 import { supabase } from "@/lib/supabase";
 import StatCard from "@/components/StatCard";
 import GroupBar from "@/components/GroupBar";
 import { GROUP_TIERS } from "@/lib/groups";
 import type { GroupTier } from "@/types";
+
+// Solid hex colors for Recharts (SVG can't read CSS variables)
+const CHART_TIER_COLORS: Record<GroupTier, string> = {
+  Basic:     "#71717a",
+  Bronze:    "#b45309",
+  Standard:  "#3b82f6",
+  Silver:    "#94a3b8",
+  Gold:      "#f59e0b",
+  Platinum:  "#6366f1",
+  Signature: "#8b5cf6",
+  Diamond:   "#06b6d4",
+};
 
 interface Stats {
   total: number;
@@ -153,6 +169,111 @@ export default function DashboardPage() {
 
       {/* Group distribution */}
       <GroupBar byGroup={stats.byGroup} total={stats.total} />
+
+      {/* Charts */}
+      {(() => {
+        const tierData = GROUP_TIERS.map((tier) => ({
+          tier,
+          short: tier.length > 6 ? tier.slice(0, 4) : tier,
+          count: stats.byGroup[tier] ?? 0,
+        }));
+
+        const waData = [
+          { name: "In WA Group", value: stats.added,    color: "#22c55e" },
+          { name: "Not Added",   value: stats.notAdded, color: "#f59e0b" },
+          { name: "Closed",      value: stats.closed,   color: "#52525b" },
+        ].filter((d) => d.value > 0);
+
+        const tooltipStyle = {
+          backgroundColor: "var(--color-bg-raised)",
+          border: "1px solid var(--color-border-subtle)",
+          borderRadius: 6,
+          fontSize: 12,
+          color: "var(--color-text-primary)",
+          boxShadow: "none",
+        };
+
+        return (
+          <div className="mt-4 grid grid-cols-5 gap-4">
+            {/* Bar chart — clients per tier */}
+            <div className="col-span-3 bg-bg-surface border border-border-subtle rounded-lg p-5">
+              <p className="text-xs text-text-secondary mb-4">Clients per Tier</p>
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={tierData} barSize={28} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <XAxis
+                    dataKey="short"
+                    tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    interval={0}
+                  />
+                  <YAxis
+                    tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v: number) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)}
+                  />
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    formatter={(value: number) => [value.toLocaleString(), "Clients"]}
+                    labelFormatter={(label: string) => {
+                      const full = tierData.find((d) => d.short === label)?.tier ?? label;
+                      return full;
+                    }}
+                    cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                  />
+                  <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                    {tierData.map((entry) => (
+                      <Cell key={entry.tier} fill={CHART_TIER_COLORS[entry.tier as GroupTier]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Donut — WA coverage */}
+            <div className="col-span-2 bg-bg-surface border border-border-subtle rounded-lg p-5">
+              <p className="text-xs text-text-secondary mb-4">WA Coverage</p>
+              <ResponsiveContainer width="100%" height={200}>
+                <PieChart>
+                  <Pie
+                    data={waData}
+                    cx="50%"
+                    cy="45%"
+                    innerRadius={54}
+                    outerRadius={80}
+                    paddingAngle={2}
+                    dataKey="value"
+                    strokeWidth={0}
+                  >
+                    {waData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    formatter={(value: number) => [value.toLocaleString(), ""]}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              {/* Legend */}
+              <div className="flex flex-col gap-1.5 mt-1">
+                {waData.map((d) => (
+                  <div key={d.name} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
+                      <span className="text-xs text-text-secondary">{d.name}</span>
+                    </div>
+                    <span className="text-xs tabular text-text-primary font-medium">
+                      {d.value.toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Quick actions */}
       <div className="mt-6 p-5 bg-bg-surface border border-border-subtle rounded-lg">
