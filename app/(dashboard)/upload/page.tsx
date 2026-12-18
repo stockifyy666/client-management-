@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { parseGLExcel, processGLRows, parseWAInputExcel } from "@/lib/excel";
+import ClearDataSection from "@/components/ClearDataSection";
 
 type UploadState = "idle" | "parsing" | "uploading" | "done" | "error";
 interface GLResult { total: number; synced: number; errors: number }
@@ -363,6 +364,8 @@ export default function UploadPage() {
           </ul>
         </div>
       </div>
+
+      <ClearDataSection />
     </div>
   );
 }
