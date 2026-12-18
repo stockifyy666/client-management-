@@ -35,6 +35,13 @@ const COPY: Record<Target, { title: string; button: string; summary: string; eff
 async function clearData(target: Target): Promise<number> {
   let affected = 0;
 
+  // Runs first: if access to this table is missing, nothing else has been changed yet
+  const duplicates = await supabase.from("duplicates").delete().not("id", "is", null);
+  // PGRST205 / 42P01: the duplicates table was never created, so there is nothing to clear
+  if (duplicates.error && !["PGRST205", "42P01"].includes(duplicates.error.code)) {
+    throw new Error(duplicates.error.message);
+  }
+
   if (target === "whatsapp") {
     const transfers = await supabase.from("transfers").delete().eq("status", "pending");
     if (transfers.error) throw new Error(transfers.error.message);
@@ -49,12 +56,6 @@ async function clearData(target: Target): Promise<number> {
     const clients = await supabase.from("clients").delete({ count: "exact" }).not("id", "is", null);
     if (clients.error) throw new Error(clients.error.message);
     affected = clients.count ?? 0;
-  }
-
-  const duplicates = await supabase.from("duplicates").delete().not("id", "is", null);
-  // PGRST205 / 42P01: the duplicates table was never created, so there is nothing to clear
-  if (duplicates.error && !["PGRST205", "42P01"].includes(duplicates.error.code)) {
-    throw new Error(duplicates.error.message);
   }
 
   await supabase.from("activity_log").insert({
