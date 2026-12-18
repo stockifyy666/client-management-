@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 export async function proxy(req: NextRequest) {
-  const res = NextResponse.next();
+  let res = NextResponse.next({ request: req });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -12,6 +12,9 @@ export async function proxy(req: NextRequest) {
       cookies: {
         getAll: () => req.cookies.getAll(),
         setAll: (cookies) => {
+          // Pass refreshed tokens on to both this request and the browser
+          cookies.forEach(({ name, value }) => req.cookies.set(name, value));
+          res = NextResponse.next({ request: req });
           cookies.forEach(({ name, value, options }) => {
             res.cookies.set(name, value, options);
           });
@@ -20,14 +23,19 @@ export async function proxy(req: NextRequest) {
     }
   );
 
-  const { data: { session } } = await supabase.auth.getSession();
+  // getUser() verifies the token with Supabase; getSession() only reads the cookie
+  const { data: { user } } = await supabase.auth.getUser();
   const isLoginPage = req.nextUrl.pathname === "/login";
 
-  if (!session && !isLoginPage) {
+  if (!user && req.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  }
+
+  if (!user && !isLoginPage) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 
-  if (session && isLoginPage) {
+  if (user && isLoginPage) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
