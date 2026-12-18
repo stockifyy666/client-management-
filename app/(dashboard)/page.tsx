@@ -10,26 +10,14 @@ import {
   RefreshCw,
 } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, ResponsiveContainer, LabelList,
   PieChart, Pie, Cell,
 } from "recharts";
 import { supabase } from "@/lib/supabase";
 import StatCard from "@/components/StatCard";
 import GroupBar from "@/components/GroupBar";
-import { GROUP_TIERS } from "@/lib/groups";
+import { GROUP_TIERS, TIER_COLORS } from "@/lib/groups";
 import type { GroupTier } from "@/types";
-
-// Solid hex colors for Recharts (SVG can't read CSS variables)
-const CHART_TIER_COLORS: Record<GroupTier, string> = {
-  Basic:     "#71717a",
-  Bronze:    "#b45309",
-  Standard:  "#3b82f6",
-  Silver:    "#94a3b8",
-  Gold:      "#f59e0b",
-  Platinum:  "#6366f1",
-  Signature: "#8b5cf6",
-  Diamond:   "#06b6d4",
-};
 
 interface Stats {
   total: number;
@@ -171,100 +159,83 @@ export default function DashboardPage() {
 
       {/* Charts */}
       {(() => {
-        const tierData = GROUP_TIERS.map((tier) => ({
-          tier,
-          short: tier.length > 6 ? tier.slice(0, 4) : tier,
-          count: stats.byGroup[tier] ?? 0,
-        }));
+        const percent = (n: number) => (stats.total ? ((n / stats.total) * 100).toFixed(1) : "0.0") + "%";
+
+        const tierData = GROUP_TIERS.map((tier) => {
+          const count = stats.byGroup[tier] ?? 0;
+          return { tier, count, label: `${count.toLocaleString()} · ${percent(count)}` };
+        });
 
         const waData = [
-          { name: "In WA Group", value: stats.added,    color: "#22c55e" },
-          { name: "Not Added",   value: stats.notAdded, color: "#f59e0b" },
-        ].filter((d) => d.value > 0);
-
-        const tooltipStyle = {
-          backgroundColor: "var(--color-bg-raised)",
-          border: "1px solid var(--color-border-subtle)",
-          borderRadius: 6,
-          fontSize: 12,
-          color: "var(--color-text-primary)",
-          boxShadow: "none",
-        };
+          { name: "In WA Group", value: stats.added,    color: "var(--color-success)" },
+          { name: "Not Added",   value: stats.notAdded, color: "var(--color-warning)" },
+        ];
 
         return (
           <div className="mt-4 grid grid-cols-5 gap-4">
-            {/* Bar chart — clients per tier */}
+            {/* Bar chart: clients per tier, values printed so nothing needs hovering */}
             <div className="col-span-3 bg-bg-surface border border-border-subtle rounded-lg p-5">
-              <p className="text-xs text-text-secondary mb-4">Clients per Tier</p>
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={tierData} barSize={28} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                  <XAxis
-                    dataKey="short"
-                    tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
+              <p className="text-sm font-medium text-text-primary mb-4">Clients per Tier</p>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart
+                  data={tierData}
+                  layout="vertical"
+                  accessibilityLayer={false}
+                  margin={{ top: 0, right: 96, left: 0, bottom: 0 }}
+                >
+                  <XAxis type="number" hide />
+                  <YAxis
+                    type="category"
+                    dataKey="tier"
+                    width={80}
+                    tick={{ fill: "var(--color-text-secondary)", fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}
                     interval={0}
                   />
-                  <YAxis
-                    tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(v: number) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)}
-                  />
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    formatter={(value) => [(value as number).toLocaleString(), "Clients"]}
-                    labelFormatter={(label) => {
-                      const str = String(label ?? "");
-                      return tierData.find((d) => d.short === str)?.tier ?? str;
-                    }}
-                    cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                  />
-                  <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                  <Bar dataKey="count" barSize={18} radius={[0, 4, 4, 0]} minPointSize={3} isAnimationActive={false}>
                     {tierData.map((entry) => (
-                      <Cell key={entry.tier} fill={CHART_TIER_COLORS[entry.tier as GroupTier]} />
+                      <Cell key={entry.tier} fill={TIER_COLORS[entry.tier]} />
                     ))}
+                    <LabelList dataKey="label" position="right" fill="var(--color-text-primary)" fontSize={12} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
 
-            {/* Donut — WA coverage */}
+            {/* Donut: WhatsApp coverage */}
             <div className="col-span-2 bg-bg-surface border border-border-subtle rounded-lg p-5">
-              <p className="text-xs text-text-secondary mb-4">WA Coverage</p>
-              <ResponsiveContainer width="100%" height={200}>
-                <PieChart>
-                  <Pie
-                    data={waData}
-                    cx="50%"
-                    cy="45%"
-                    innerRadius={54}
-                    outerRadius={80}
-                    paddingAngle={2}
-                    dataKey="value"
-                    strokeWidth={0}
-                  >
-                    {waData.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    formatter={(value) => [(value as number).toLocaleString(), ""]}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              {/* Legend */}
-              <div className="flex flex-col gap-1.5 mt-1">
+              <p className="text-sm font-medium text-text-primary mb-4">WA Coverage</p>
+              <div className="relative">
+                <ResponsiveContainer width="100%" height={220}>
+                  <PieChart accessibilityLayer={false}>
+                    <Pie
+                      data={waData}
+                      innerRadius={72}
+                      outerRadius={100}
+                      dataKey="value"
+                      strokeWidth={0}
+                      minAngle={6}
+                      isAnimationActive={false}
+                    >
+                      {waData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-2xl font-semibold tabular text-text-primary">{percent(stats.added)}</span>
+                  <span className="text-xs text-text-secondary">in a group</span>
+                </div>
+              </div>
+              <div className="mt-4 space-y-2">
                 {waData.map((d) => (
-                  <div key={d.name} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
-                      <span className="text-xs text-text-secondary">{d.name}</span>
-                    </div>
-                    <span className="text-xs tabular text-text-primary font-medium">
-                      {d.value.toLocaleString()}
-                    </span>
+                  <div key={d.name} className="flex items-center gap-2 text-sm">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
+                    <span className="text-text-secondary">{d.name}</span>
+                    <span className="ml-auto tabular font-medium text-text-primary">{d.value.toLocaleString()}</span>
+                    <span className="w-14 text-right tabular text-text-secondary">{percent(d.value)}</span>
                   </div>
                 ))}
               </div>
