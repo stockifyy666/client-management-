@@ -24,20 +24,31 @@ export async function POST(req: NextRequest) {
     let synced = 0;
     let errors = 0;
     let firstError: string | null = null;
+    const closedIds: string[] = [];
 
     for (let i = 0; i < rows.length; i += BATCH) {
       const batch = rows.slice(i, i + BATCH);
       const { data, error } = await adminSupabase
         .from("clients")
         .upsert(batch, { onConflict: "code", ignoreDuplicates: false })
-        .select("id");
+        .select("id, account_status");
 
       if (error) {
         errors += batch.length;
         if (!firstError) firstError = error.message;
       } else {
         synced += data?.length ?? 0;
+        closedIds.push(...(data ?? []).filter((c) => c.account_status === "Closed").map((c) => c.id));
       }
+    }
+
+    // Closed accounts must not stay in the pending transfer queue
+    for (let i = 0; i < closedIds.length; i += 200) {
+      await adminSupabase
+        .from("transfers")
+        .delete()
+        .eq("status", "pending")
+        .in("client_id", closedIds.slice(i, i + 200));
     }
 
     await adminSupabase.from("activity_log").insert({

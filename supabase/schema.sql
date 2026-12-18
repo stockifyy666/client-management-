@@ -55,6 +55,8 @@ create table if not exists transfers (
   from_group   text not null,
   to_group     text not null,
   status       text default 'pending' check (status in ('pending','confirmed','cancelled')),
+  note          text,
+  reminder_date date,
   confirmed_at timestamptz,
   created_at   timestamptz default now()
 );

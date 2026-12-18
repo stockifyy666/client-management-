@@ -49,14 +49,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Clear current_group for every active client first.
+    // Clear current_group for every client first.
     // Clients whose code appears in this upload get it set again below.
     // Clients removed from all WA groups since the last upload end up
     // with current_group = null and return to Add Queue automatically.
     await admin
       .from("clients")
       .update({ current_group: null })
-      .eq("account_status", "Active")
       .not("current_group", "is", null);
 
     // Set current_group per tier
@@ -72,6 +71,24 @@ export async function POST(req: NextRequest) {
           .select("id");
         updated += data?.length ?? 0;
       }
+    }
+
+    // Pending transfers are rebuilt below, so keep their notes and reminders
+    const notes = new Map<string, { note: string | null; reminder_date: string | null }>();
+    for (let start = 0; ; start += 1000) {
+      const { data, error } = await admin
+        .from("transfers")
+        .select("client_id, note, reminder_date")
+        .eq("status", "pending")
+        .or("note.not.is.null,reminder_date.not.is.null")
+        .order("id")
+        .range(start, start + 999);
+      // 42703 = columns not added yet, so there is nothing to keep
+      if (error && error.code !== "42703") throw new Error(error.message);
+      for (const t of data ?? []) {
+        notes.set(t.client_id, { note: t.note, reminder_date: t.reminder_date });
+      }
+      if (!data || data.length < 1000) break;
     }
 
     // Clear old pending transfers and regenerate from fresh data
@@ -100,6 +117,7 @@ export async function POST(req: NextRequest) {
           from_group: c.current_group,
           to_group: c.required_group,
           status: "pending" as const,
+          ...notes.get(c.id),
         })),
       ];
       if (!data || data.length < BATCH) break;

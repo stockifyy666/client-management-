@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, Bell, Check, StickyNote, X } from "lucide-react";
 import { TIER_COLORS } from "@/lib/groups";
 import { formatNW } from "@/lib/groups";
 import { formatRelative } from "@/lib/utils";
@@ -16,6 +16,31 @@ interface Props {
 export default function TransferCard({ transfer, onUpdate }: Props) {
   const [loading, setLoading] = useState<"confirm" | "cancel" | null>(null);
   const c = transfer.client;
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState(transfer.note ?? "");
+  const [reminder, setReminder] = useState(transfer.reminder_date ?? "");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  const today = new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
+  const due = transfer.status === "pending" && !!transfer.reminder_date && transfer.reminder_date <= today;
+
+  async function saveNote(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setSaveError("");
+    const { error } = await supabase
+      .from("transfers")
+      .update({ note: note.trim() || null, reminder_date: reminder || null })
+      .eq("id", transfer.id);
+    setSaving(false);
+    if (error) {
+      setSaveError(error.message);
+      return;
+    }
+    setEditing(false);
+    onUpdate();
+  }
 
   async function confirm() {
     setLoading("confirm");
@@ -52,9 +77,11 @@ export default function TransferCard({ transfer, onUpdate }: Props) {
   }
 
   return (
-    <div className="flex items-center gap-4 px-4 py-3 border-b border-border-subtle hover:bg-bg-raised transition-colors duration-80 group"
+    <div
+      className="border-b border-border-subtle hover:bg-bg-raised transition-colors duration-80 group"
       style={{ borderLeft: `2px solid ${TIER_COLORS[transfer.to_group as GroupTier]}` }}
     >
+    <div className="flex items-center gap-4 px-4 py-3">
       {/* Client info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
@@ -73,6 +100,17 @@ export default function TransferCard({ transfer, onUpdate }: Props) {
             {formatRelative(transfer.created_at)}
           </span>
         </div>
+        {(transfer.note || transfer.reminder_date) && (
+          <div className="flex items-center gap-3 mt-1.5 text-xs">
+            {transfer.reminder_date && (
+              <span className={`flex items-center gap-1 tabular shrink-0 ${due ? "text-warning font-medium" : "text-text-muted"}`}>
+                <Bell size={11} />
+                {transfer.reminder_date}{due && " · due"}
+              </span>
+            )}
+            {transfer.note && <span className="text-text-secondary truncate">{transfer.note}</span>}
+          </div>
+        )}
       </div>
 
       {/* Transfer arrow */}
@@ -98,6 +136,15 @@ export default function TransferCard({ transfer, onUpdate }: Props) {
         </span>
       </div>
 
+      <button
+        onClick={() => setEditing(!editing)}
+        aria-label="Add note or reminder"
+        title="Note / reminder"
+        className="h-7 w-7 shrink-0 flex items-center justify-center rounded border border-border-default text-text-muted hover:text-text-primary transition-colors duration-80"
+      >
+        <StickyNote size={13} strokeWidth={1.5} />
+      </button>
+
       {/* Actions */}
       <div className="flex items-center gap-2 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-120">
         <button
@@ -116,6 +163,35 @@ export default function TransferCard({ transfer, onUpdate }: Props) {
           {loading === "confirm" ? "…" : "Confirm"}
         </button>
       </div>
+    </div>
+
+    {editing && (
+      <form onSubmit={saveNote} className="flex flex-wrap items-center gap-2 px-4 pb-3">
+        <input
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Note"
+          autoFocus
+          className="flex-1 min-w-48 h-8 px-3 bg-bg-surface border border-border-default rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent/60"
+        />
+        <input
+          type="date"
+          aria-label="Reminder date"
+          value={reminder}
+          onChange={(e) => setReminder(e.target.value)}
+          className="h-8 px-2 bg-bg-surface border border-border-default rounded text-xs text-text-primary focus:outline-none focus:border-accent/60"
+        />
+        <button
+          type="submit"
+          disabled={saving}
+          className="h-8 px-3 rounded bg-accent text-white text-xs font-medium disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+        {saveError && <span className="w-full text-xs text-danger">{saveError}</span>}
+      </form>
+    )}
     </div>
   );
 }

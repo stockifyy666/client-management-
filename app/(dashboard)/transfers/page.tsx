@@ -27,12 +27,18 @@ export default function TransfersPage() {
 
   async function fetchTransfers() {
     setLoading(true);
-    const { data } = await supabase
-      .from("transfers")
-      .select("*, client:clients(id,code,name,nw,contact)")
-      .eq("status", tab)
+    const query = () =>
+      supabase
+        .from("transfers")
+        .select("*, client:clients(id,code,name,nw,contact)")
+        .eq("status", tab);
+    let { data, error } = await query()
+      .order("reminder_date", { ascending: true, nullsFirst: false })
+      .order("note", { ascending: true, nullsFirst: false })
       .order("created_at", { ascending: false })
       .limit(200);
+    // Still list transfers if the note columns have not been added yet
+    if (error) ({ data } = await query().order("created_at", { ascending: false }).limit(200));
     setTransfers((data as Transfer[]) ?? []);
     setLoading(false);
   }

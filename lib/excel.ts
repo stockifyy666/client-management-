@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import { getRequiredGroup, normalizeContact } from "./groups";
+import { getRequiredGroup, isClosedName, normalizeContact } from "./groups";
 import type { ExcelRow } from "@/types";
 
 export interface WAInputRow {
@@ -86,7 +86,7 @@ export function processGLRows(rows: ExcelRow[]) {
     contact: row.contact,
     normalized_contact: normalizeContact(row.contact),
     open_date: row.open_date,
-    account_status: "Active" as const,
+    account_status: isClosedName(row.name) ? ("Closed" as const) : ("Active" as const),
     required_group: getRequiredGroup(Math.abs(row.nw)),
     updated_at: new Date().toISOString(),
   }));

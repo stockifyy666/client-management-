@@ -59,12 +59,11 @@ export default function DashboardPage() {
     async function fetchStats() {
       // All count-only queries — no row data fetched, no 1,000-row cap
       const [
-        totalRes, activeRes, closedRes,
+        activeRes, closedRes,
         addedRes, notAddedRes, lowWorthRes,
         transfersRes,
         ...tierResults
       ] = await Promise.all([
-        supabase.from("clients").select("id", { count: "exact", head: true }),
         supabase.from("clients").select("id", { count: "exact", head: true }).eq("account_status", "Active"),
         supabase.from("clients").select("id", { count: "exact", head: true }).neq("account_status", "Active"),
         supabase.from("clients").select("id", { count: "exact", head: true }).not("current_group", "is", null).eq("account_status", "Active"),
@@ -73,7 +72,7 @@ export default function DashboardPage() {
         supabase.from("transfers").select("id", { count: "exact", head: true }).eq("status", "pending"),
         // Per-tier distribution (required_group counts)
         ...GROUP_TIERS.map((tier) =>
-          supabase.from("clients").select("id", { count: "exact", head: true }).eq("required_group", tier)
+          supabase.from("clients").select("id", { count: "exact", head: true }).eq("account_status", "Active").eq("required_group", tier)
         ),
       ]);
 
@@ -81,7 +80,7 @@ export default function DashboardPage() {
       GROUP_TIERS.forEach((tier, i) => { byGroup[tier] = tierResults[i].count ?? 0; });
 
       setStats({
-        total: totalRes.count ?? 0,
+        total: activeRes.count ?? 0,
         active: activeRes.count ?? 0,
         closed: closedRes.count ?? 0,
         added: addedRes.count ?? 0,
@@ -118,7 +117,7 @@ export default function DashboardPage() {
         <StatCard
           label="Total Clients"
           value={stats.total}
-          sub={`${stats.active.toLocaleString()} active · ${stats.closed.toLocaleString()} closed`}
+          sub="Active accounts"
           icon={Users}
         />
         <StatCard
@@ -154,10 +153,10 @@ export default function DashboardPage() {
           warning={stats.lowWorth > 0}
         />
         <StatCard
-          label="Active Accounts"
-          value={stats.active}
-          sub={`${stats.closed} closed`}
-          icon={UserCheck}
+          label="Closed Accounts"
+          value={stats.closed}
+          sub="Kept out of all client lists"
+          icon={UserX}
         />
         <StatCard
           label="WA Coverage"
@@ -181,7 +180,6 @@ export default function DashboardPage() {
         const waData = [
           { name: "In WA Group", value: stats.added,    color: "#22c55e" },
           { name: "Not Added",   value: stats.notAdded, color: "#f59e0b" },
-          { name: "Closed",      value: stats.closed,   color: "#52525b" },
         ].filter((d) => d.value > 0);
 
         const tooltipStyle = {

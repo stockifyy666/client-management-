@@ -47,6 +47,8 @@ export interface Transfer {
   from_group: GroupTier;
   to_group: GroupTier;
   status: TransferStatus;
+  note?: string | null;
+  reminder_date?: string | null;
   confirmed_at: string | null;
   created_at: string;
   client?: Client;

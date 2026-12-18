@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 import { useSearchParams } from "next/navigation";
 
 const PAGE_SIZE = 200;
-const STATUS_FILTERS = ["All", "Active", "Closed"] as const;
 
 export default function ClientsContent() {
   const searchParams = useSearchParams();
@@ -21,7 +20,6 @@ export default function ClientsContent() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<GroupTier | "All">("All");
-  const [statusFilter, setStatusFilter] = useState<"All" | "Active" | "Closed">("Active");
   const [page, setPage] = useState(0);
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,10 +32,10 @@ export default function ClientsContent() {
       let q = supabase
         .from("clients")
         .select("*", { count: "exact" })
+        .eq("account_status", "Active")
         .order("nw", { ascending: false })
         .range(offset, offset + PAGE_SIZE - 1);
 
-      if (statusFilter !== "All") q = q.eq("account_status", statusFilter);
       if (groupFilter !== "All") q = q.eq("required_group", groupFilter);
       if (initFilter === "not_added") q = q.is("current_group", null);
       if (s.trim()) {
@@ -50,14 +48,14 @@ export default function ClientsContent() {
       setTotal(count ?? 0);
       setLoading(false);
     },
-    [groupFilter, statusFilter, initFilter]
+    [groupFilter, initFilter]
   );
 
   // Refetch when filters change, reset page
   useEffect(() => {
     setPage(0);
     fetchPage(0, search);
-  }, [groupFilter, statusFilter]);
+  }, [groupFilter]);
 
   // Debounced search
   useEffect(() => {
@@ -101,7 +99,7 @@ export default function ClientsContent() {
         <p className="text-sm text-text-muted mt-1">
           {initFilter === "not_added"
             ? "Active clients not yet added to any WhatsApp group"
-            : "All client accounts"}
+            : "Active client accounts"}
         </p>
       </div>
 
@@ -117,20 +115,6 @@ export default function ClientsContent() {
               placeholder="Trading ID or phone number"
               className="w-full h-9 pl-9 pr-3 bg-bg-raised border border-border-default rounded text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent/50 transition-colors"
             />
-          </div>
-          <div className="flex items-center gap-1 bg-bg-raised border border-border-subtle rounded p-0.5">
-            {STATUS_FILTERS.map((s) => (
-              <button
-                key={s}
-                onClick={() => setStatusFilter(s)}
-                className={cn(
-                  "h-7 px-3 rounded text-xs transition-colors duration-80",
-                  statusFilter === s ? "bg-bg-overlay text-text-primary" : "text-text-muted hover:text-text-secondary"
-                )}
-              >
-                {s}
-              </button>
-            ))}
           </div>
         </div>
         <div className="flex items-center gap-2 px-3 py-2.5 overflow-x-auto">

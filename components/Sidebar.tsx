@@ -14,6 +14,7 @@ import {
   LogOut,
   Copy,
   Phone,
+  UserX,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
@@ -28,6 +29,7 @@ const NAV = [
   { href: "/duplicates", label: "Duplicates", icon: Copy },
   { href: "/low-worth", label: "Low Worth", icon: TrendingDown },
   { href: "/number-changed", label: "Number Changed", icon: Phone },
+  { href: "/closed-accounts", label: "Closed Accounts", icon: UserX },
   { href: "/history", label: "History", icon: History },
   { href: "/upload", label: "Upload Data", icon: Upload },
 ];

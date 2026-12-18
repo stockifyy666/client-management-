@@ -32,6 +32,7 @@ export default function GroupsPage() {
         const { data } = await supabase
           .from("clients")
           .select("required_group, current_group")
+          .eq("account_status", "Active")
           .order("id")
           .range(from, from + batch - 1);
         if (!data || data.length === 0) break;

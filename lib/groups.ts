@@ -77,3 +77,8 @@ export function formatCurrency(value: number): string {
 }
 
 export const LOW_WORTH_THRESHOLD = 25_000;
+
+// The back office marks closed accounts by prefixing the name with "Close"/"Closed"
+export function isClosedName(name: string): boolean {
+  return /^\s*close/i.test(name);
+}
